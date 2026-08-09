@@ -2,7 +2,7 @@
 
 A full-stack badminton e-commerce web application built with **React, Node.js, Express, and MongoDB**.
 
-🔗 **Live Demo:** https://lnkd.in/g5RGdh2m
+🔗 **Live Demo:** https://e-commerce1-z2j2.onrender.com
 
 ## ✨ Features
 
@@ -25,21 +25,7 @@ A full-stack badminton e-commerce web application built with **React, Node.js, E
 
 **Services:** MongoDB Atlas, ImageKit, Razorpay
 
-**Deployment:** Vercel + Render
-
-## 📸 Screenshots
-
-### Home Page
-
-*Add screenshot here*
-
-### Products
-
-*Add screenshot here*
-
-### Admin Dashboard
-
-*Add screenshot here*
+**Deployment:**  Render
 
 ## 🚀 Run Locally
 

@@ -1,36 +1,23 @@
 import axios from "axios";
 
-console.log(
-  "API URL =",
-  import.meta.env.VITE_API_URL
-);
+const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const API = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL}/api`, // Adds the missing /api prefix
+  baseURL: `${apiBase}/api`,
 });
 
 // Automatically attach JWT token
 API.interceptors.request.use(
   (config) => {
-    const token =
-      localStorage.getItem(
-        "token"
-      );
+    const token = localStorage.getItem("token");
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    console.log(
-      "Request =>",
-      config.baseURL +
-        config.url
-    );
-
     return config;
   },
-  (error) =>
-    Promise.reject(error)
+  (error) => Promise.reject(error)
 );
 
 export default API;

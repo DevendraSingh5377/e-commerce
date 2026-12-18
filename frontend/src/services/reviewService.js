@@ -1,7 +1,12 @@
 import API from "./axios";
 
-export const getProductReviews = async (productId) => {
-  const response = await API.get(`/reviews/${productId}`);
+export const getProductReviews = async (productId, params = {}) => {
+  const response = await API.get(`/reviews/${productId}`, { params });
+  return response.data;
+};
+
+export const checkReviewEligibility = async (productId) => {
+  const response = await API.get(`/reviews/${productId}/eligibility`);
   return response.data;
 };
 

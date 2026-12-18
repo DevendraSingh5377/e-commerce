@@ -14,6 +14,14 @@ const orderSchema = new mongoose.Schema(
           type: mongoose.Schema.Types.ObjectId,
           ref: "Product",
         },
+        variantId: {
+          type: mongoose.Schema.Types.ObjectId,
+          default: null,
+        },
+        variantLabel: {
+          type: String,
+          default: "",
+        },
         name: String,
         image: String,
         price: Number,
@@ -38,15 +46,15 @@ const orderSchema = new mongoose.Schema(
       required: true,
     },
 
-couponCode: {
-  type: String,
-  default: "",
-},
+    couponCode: {
+      type: String,
+      default: "",
+    },
 
-couponDiscount: {
-  type: Number,
-  default: 0,
-},
+    couponDiscount: {
+      type: Number,
+      default: 0,
+    },
 
     finalAmount: {
       type: Number,
@@ -59,40 +67,30 @@ couponDiscount: {
       default: "COD",
     },
 
- paymentStatus: {
-  type: String,
-  enum: [
-    "Pending",
-    "Paid",
-    "Failed",
-    "Refunded",
-  ],
-  default: "Pending",
-},
-razorpayOrderId: {
-  type: String,
-  default: "",
-},
+    paymentStatus: {
+      type: String,
+      enum: ["Pending", "Paid", "Failed", "Refunded"],
+      default: "Pending",
+    },
 
-razorpayPaymentId: {
-  type: String,
-  default: "",
-},
+    razorpayOrderId: {
+      type: String,
+      default: "",
+    },
 
-razorpaySignature: {
-  type: String,
-  default: "",
-},
+    razorpayPaymentId: {
+      type: String,
+      default: "",
+    },
+
+    razorpaySignature: {
+      type: String,
+      default: "",
+    },
 
     orderStatus: {
       type: String,
-      enum: [
-        "Pending",
-        "Packed",
-        "Shipped",
-        "Delivered",
-        "Cancelled",
-      ],
+      enum: ["Pending", "Packed", "Shipped", "Delivered", "Cancelled"],
       default: "Pending",
     },
   },
@@ -100,5 +98,8 @@ razorpaySignature: {
     timestamps: true,
   }
 );
+
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Order", orderSchema);

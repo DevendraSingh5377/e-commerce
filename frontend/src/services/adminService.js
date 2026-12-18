@@ -1,21 +1,15 @@
 import API from "./axios";
 
-export const getAdminStats =
-  async () => {
-    const orders =
-      await API.get(
-        "/orders/all"
-      );
+export const getAdminDashboard = async () => {
+  const response = await API.get("/admin/dashboard");
+  return response.data;
+};
 
-    const products =
-      await API.get(
-        "/products?limit=1000"
-      );
+export const getInventoryOverview = async (params = {}) => {
+  const response = await API.get("/admin/inventory", { params });
+  return response.data;
+};
 
-    return {
-      orders:
-        orders.data.orders,
-      products:
-        products.data.products,
-    };
-  };
+export const getAdminStats = async () => {
+  return getAdminDashboard();
+};

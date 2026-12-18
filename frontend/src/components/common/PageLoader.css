@@ -1,0 +1,78 @@
+.ui-page-loader {
+  min-height: 320px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  color: #475569;
+  font-weight: 800;
+}
+
+.ui-spinner {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 4px solid #e2e8f0;
+  border-top-color: #84b800;
+  animation: ui-spin 0.75s linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ui-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 18px;
+}
+
+.ui-skeleton-card {
+  padding: 16px;
+  border: 1px solid #e8edf2;
+  border-radius: 14px;
+  background: #ffffff;
+  display: grid;
+  gap: 12px;
+}
+
+.ui-skeleton-img,
+.ui-skeleton-line,
+.ui-skeleton-btn {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.3s infinite;
+}
+
+.ui-skeleton-img {
+  height: 200px;
+}
+
+.ui-skeleton-line {
+  height: 16px;
+}
+
+.ui-skeleton-line.short {
+  width: 42%;
+}
+
+.ui-skeleton-line.medium {
+  width: 68%;
+}
+
+.ui-skeleton-btn {
+  height: 40px;
+  margin-top: 6px;
+}
+
+@keyframes ui-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

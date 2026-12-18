@@ -1,44 +1,51 @@
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-} from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import PageLoader from "../components/common/PageLoader";
+import ErrorBoundary from "../components/common/ErrorBoundary";
 
 import MainLayout from "../layouts/MainLayout";
 
-import Home from "../pages/common/Home";
-import Login from "../pages/auth/Login";
-import Register from "../pages/auth/Register";
+const Home = lazy(() => import("../pages/common/Home"));
+const Login = lazy(() => import("../pages/auth/Login"));
+const Register = lazy(() => import("../pages/auth/Register"));
 
-import Products from "../pages/common/Products";
-import Cart from "../pages/common/Cart";
-import Wishlist from "../pages/common/Wishlist";
+const Products = lazy(() => import("../pages/common/Products"));
+const ProductDetails = lazy(() => import("../pages/common/ProductDetails"));
+const Compare = lazy(() => import("../pages/common/Compare"));
+const Cart = lazy(() => import("../pages/common/Cart"));
+const Wishlist = lazy(() => import("../pages/common/Wishlist"));
 
 import ProtectedRoute from "../components/common/ProtectedRoute";
-import Profile from "../pages/user/Profile";
-
-import OrderSuccess from "../pages/common/OrderSuccess";
-
-//import OrderDetails from "../pages/user/OrderDetails";
-import Checkout from "../pages/common/Checkout";
-//import Orders from "../pages/common/Orders";
-
-import MyOrders from "../pages/user/MyOrders";
-import OrderDetails from "../pages/user/OrderDetails";
+const Profile = lazy(() => import("../pages/user/Profile"));
+const OrderSuccess = lazy(() => import("../pages/common/OrderSuccess"));
+const Checkout = lazy(() => import("../pages/common/Checkout"));
+const MyOrders = lazy(() => import("../pages/user/MyOrders"));
+const OrderDetails = lazy(() => import("../pages/user/OrderDetails"));
 import AdminRoute from "../components/admin/AdminRoute";
-import Dashboard from "../pages/admin/Dashboard";
-import Orders from "../pages/admin/Orders";
+const Dashboard = lazy(() => import("../pages/admin/Dashboard"));
+const Orders = lazy(() => import("../pages/admin/Orders"));
+const AdminProducts = lazy(() => import("../pages/admin/AdminProducts"));
+const AddProduct = lazy(() => import("../pages/admin/AddProduct"));
+const EditProduct = lazy(() => import("../pages/admin/EditProduct"));
+const Coupons = lazy(() => import("../pages/admin/Coupons"));
+const Users = lazy(() => import("../pages/admin/Users"));
+const AddAddress = lazy(() => import("../pages/user/AddAddress"));
 
-import AdminProducts from "../pages/admin/AdminProducts";
-import AddProduct from "../pages/admin/AddProduct";
-import EditProduct from "../pages/admin/EditProduct";
-import Coupons from "../pages/admin/Coupons";
-import Users from "../pages/admin/Users";
-import AddAddress from "../pages/user/AddAddress";
-// Wrapped pages with common layout
 const ProductsPage = () => (
   <MainLayout>
     <Products />
+  </MainLayout>
+);
+
+const ProductDetailsPage = () => (
+  <MainLayout>
+    <ProductDetails />
+  </MainLayout>
+);
+
+const ComparePage = () => (
+  <MainLayout>
+    <Compare />
   </MainLayout>
 );
 
@@ -63,6 +70,8 @@ const ProfilePage = () => (
 const AppRoutes = () => {
   return (
     <BrowserRouter>
+      <ErrorBoundary>
+      <Suspense fallback={<PageLoader message="Loading page..." />}>
       <Routes>
         {/* Home Page */}
         <Route
@@ -75,35 +84,19 @@ const AppRoutes = () => {
         />
 
         {/* Products */}
-        <Route
-          path="/products"
-          element={<ProductsPage />}
-        />
+        <Route path="/products" element={<ProductsPage />} />
+        <Route path="/products/:id" element={<ProductDetailsPage />} />
+        <Route path="/compare" element={<ComparePage />} />
 
-        {/* Cart */}
-        <Route
-          path="/cart"
-          element={<CartPage />}
-        />
-
-        {/* Wishlist */}
-        <Route
-          path="/wishlist"
-          element={<WishlistPage />}
-        />
+        {/* Cart & Wishlist */}
+        <Route path="/cart" element={<CartPage />} />
+        <Route path="/wishlist" element={<WishlistPage />} />
 
         {/* Authentication */}
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
-        <Route
-          path="/register"
-          element={<Register />}
-        />
-
-        {/* Protected Profile */}
+        {/* Protected User Routes */}
         <Route
           path="/profile"
           element={
@@ -112,149 +105,141 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         />
-<Route
-  path="/checkout"
-  element={
-    <ProtectedRoute>
-      <MainLayout>
-        <Checkout />
-      </MainLayout>
-    </ProtectedRoute>
-  }
-/>
+        <Route
+          path="/checkout"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <Checkout />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/order-success"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <OrderSuccess />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <MyOrders />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-orders"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <MyOrders />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders/:id"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <OrderDetails />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/add-address"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <AddAddress />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
 
-<Route
-  path="/order-success"
-  element={
-    <ProtectedRoute>
-      <MainLayout>
-        <OrderSuccess />
-      </MainLayout>
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/orders"
-  element={
-    <ProtectedRoute>
-      <MainLayout>
-        <MyOrders />
-      </MainLayout>
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/my-orders"
-  element={
-    <ProtectedRoute>
-      <MainLayout>
-        <MyOrders />
-      </MainLayout>
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/orders/:id"
-  element={
-    <ProtectedRoute>
-      <MainLayout>
-        <OrderDetails />
-      </MainLayout>
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/admin"
-  element={
-    <AdminRoute>
-      <MainLayout>
-        <Dashboard />
-      </MainLayout>
-    </AdminRoute>
-  }
-/>
-
-<Route
-  path="/admin/orders"
-  element={
-    <AdminRoute>
-      <MainLayout>
-        <Orders />
-      </MainLayout>
-    </AdminRoute>
-  }
-/>
-
-<Route
-  path="/admin/products"
-  element={
-    <AdminRoute>
-      <MainLayout>
-        <AdminProducts />
-      </MainLayout>
-    </AdminRoute>
-  }
-/>
-
-<Route
-  path="/admin/add-product"
-  element={
-    <AdminRoute>
-      <MainLayout>
-        <AddProduct />
-      </MainLayout>
-    </AdminRoute>
-  }
-/>
-
-<Route
-  path="/admin/products/edit/:id"
-  element={
-    <AdminRoute>
-      <MainLayout>
-        <EditProduct />
-      </MainLayout>
-    </AdminRoute>
-  }
-/>
-
-<Route
-  path="/admin/coupons"
-  element={
-    <AdminRoute>
-      <MainLayout>
-        <Coupons />
-      </MainLayout>
-    </AdminRoute>
-  }
-/>
-
-<Route
-  path="/admin/users"
-  element={
-    <AdminRoute>
-      <MainLayout>
-        <Users />
-      </MainLayout>
-    </AdminRoute>
-  }
-/>
-
-<Route
-  path="/add-address"
-  element={
-    <ProtectedRoute>
-      <MainLayout>
-        <AddAddress />
-      </MainLayout>
-    </ProtectedRoute>
-  }
-/>
+        {/* Admin Routes */}
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <MainLayout>
+                <Dashboard />
+              </MainLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/orders"
+          element={
+            <AdminRoute>
+              <MainLayout>
+                <Orders />
+              </MainLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/products"
+          element={
+            <AdminRoute>
+              <MainLayout>
+                <AdminProducts />
+              </MainLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/add-product"
+          element={
+            <AdminRoute>
+              <MainLayout>
+                <AddProduct />
+              </MainLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/products/edit/:id"
+          element={
+            <AdminRoute>
+              <MainLayout>
+                <EditProduct />
+              </MainLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/coupons"
+          element={
+            <AdminRoute>
+              <MainLayout>
+                <Coupons />
+              </MainLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <AdminRoute>
+              <MainLayout>
+                <Users />
+              </MainLayout>
+            </AdminRoute>
+          }
+        />
       </Routes>
+      </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 };

@@ -5,6 +5,7 @@ const {
   createRazorpayOrder,
   verifyPayment,
   retryPayment,
+  paymentWebhook,
 } = require(
   "../controllers/payment.controller"
 );
@@ -12,6 +13,8 @@ const {
 const verifyJWT = require(
   "../middleware/auth.middleware"
 );
+
+router.post("/webhook", paymentWebhook);
 
 router.post(
   "/create-order",

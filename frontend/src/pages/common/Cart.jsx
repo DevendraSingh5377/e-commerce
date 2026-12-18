@@ -1,30 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import {
-  FaMinus,
-  FaPlus,
-  FaShoppingBag,
-  FaTrash,
-} from "react-icons/fa";
+import { FaMinus, FaPlus, FaShoppingBag, FaTrash } from "react-icons/fa";
 import {
   getCart,
   removeCartItem,
   updateCartItem,
 } from "../../services/cartService";
-import {
-  applyCoupon,
-  removeCoupon,
-} from "../../services/couponService";
+import { applyCoupon, removeCoupon } from "../../services/couponService";
 import { useAuth } from "../../context/AuthContext";
+import { currency, getEffectivePrice } from "../../utils/formatCurrency";
 import "./StorePages.css";
-
-const currency = (value = 0) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
 
 const Cart = () => {
   const { isLoggedIn } = useAuth();
@@ -32,58 +18,52 @@ const Cart = () => {
   const [couponCode, setCouponCode] = useState("");
   const [loading, setLoading] = useState(true);
 
-
-  const items = useMemo(() => cart?.items || [], [cart]);
-
-  const loadCart = async () => {
-    if (!isLoggedIn) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const data = await getCart();
-      setCart(data.cart);
-    } catch (error) {
-     toast.error(
-  error?.response?.data?.message ||
-  "Failed to load cart."
-);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const items = cart?.items || [];
 
   useEffect(() => {
-    loadCart();
+    let ignore = false;
+    async function initCart() {
+      if (!isLoggedIn) {
+        await Promise.resolve();
+        if (!ignore) setLoading(false);
+        return;
+      }
+
+      try {
+        const data = await getCart();
+        if (!ignore) setCart(data.cart);
+      } catch (error) {
+        if (!ignore) {
+          toast.error(error?.response?.data?.message || "Failed to load cart.");
+        }
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    }
+    initCart();
+    return () => {
+      ignore = true;
+    };
   }, [isLoggedIn]);
 
-  const handleQuantity = async (productId, quantity) => {
+  const handleQuantity = async (productId, variantId, quantity) => {
     if (quantity < 1) return;
 
     try {
-      const data = await updateCartItem(productId, quantity);
+      const data = await updateCartItem(productId, quantity, variantId);
       setCart(data.cart);
-      await loadCart();
     } catch (error) {
-     toast.error(
-  error?.response?.data?.message ||
-    "Could not update item."
-);
+      toast.error(error?.response?.data?.message || "Could not update item.");
     }
   };
 
-  const handleRemove = async (productId) => {
+  const handleRemove = async (productId, variantId) => {
     try {
-      const data = await removeCartItem(productId);
+      const data = await removeCartItem(productId, variantId);
       setCart(data.cart);
-      await loadCart();
+      toast.success(data.message || "Item removed");
     } catch (error) {
-     toast.error(
-  error?.response?.data?.message ||
-    "Could not update item."
-);
+      toast.error(error?.response?.data?.message || "Could not remove item.");
     }
   };
 
@@ -94,12 +74,11 @@ const Cart = () => {
     try {
       const data = await applyCoupon(couponCode.trim());
       setCart(data.cart);
-    toast.success(data.message);
+      toast.success(data.message);
     } catch (error) {
-     toast.error(
-  error?.response?.data?.message ||
-    "Coupon could not be applied."
-);
+      toast.error(
+        error?.response?.data?.message || "Coupon could not be applied."
+      );
     }
   };
 
@@ -108,12 +87,11 @@ const Cart = () => {
       const data = await removeCoupon();
       setCart(data.cart);
       setCouponCode("");
-     toast.success(data.message);
+      toast.success(data.message);
     } catch (error) {
-          toast.error(
-  error?.response?.data?.message ||
-    "Coupon could not be removed."
-);
+      toast.error(
+        error?.response?.data?.message || "Coupon could not be removed."
+      );
     }
   };
 
@@ -142,12 +120,13 @@ const Cart = () => {
         <Link to="/products">Continue Shopping</Link>
       </div>
 
-
       {items.length === 0 ? (
         <div className="store-empty">
           <FaShoppingBag />
           <h2>Your cart is empty</h2>
-          <p>Add rackets, shoes, shuttles, and accessories to start your order.</p>
+          <p>
+            Add rackets, shoes, shuttles, and accessories to start your order.
+          </p>
           <Link to="/products">Shop Products</Link>
         </div>
       ) : (
@@ -156,34 +135,71 @@ const Cart = () => {
             {items.map((item) => {
               const product = item.product;
               const productId = product?._id || item.product;
+              const variant =
+                item.variantId && Array.isArray(product?.variants)
+                  ? product.variants.find(
+                      (v) => v._id?.toString() === item.variantId?.toString()
+                    )
+                  : null;
+              const itemPrice = getEffectivePrice(
+                variant ? variant.price : product?.price,
+                variant ? variant.discountPrice : product?.discountPrice
+              );
+              const maxStock = variant ? variant.stock : product?.stock ?? 99;
 
               return (
-                <article className="cart-item" key={productId}>
-                  <img
-                    src={
-                      product?.image?.url ||
-                      "https://via.placeholder.com/180x150?text=Product"
-                    }
-                    alt={product?.name || "Cart item"}
-                  />
+                <article
+                  className="cart-item"
+                  key={`${productId}-${item.variantId || "default"}`}
+                >
+                  <Link to={`/products/${productId}`}>
+                    <img
+                      src={product?.image?.url || "/images/nopro.png"}
+                      alt={product?.name || "Cart item"}
+                    />
+                  </Link>
 
                   <div className="cart-info">
-                    <h3>{product?.name || "Product"}</h3>
-                    <p>{product?.brand}</p>
-                    <strong>{currency(product?.discountPrice || product?.price)}</strong>
+                    <Link
+                      to={`/products/${productId}`}
+                      style={{ textDecoration: "none", color: "inherit" }}
+                    >
+                      <h3>{product?.name || "Product"}</h3>
+                    </Link>
+                    <p>
+                      {product?.brand}
+                      {item.variantLabel
+                        ? ` · Variant: ${item.variantLabel}`
+                        : ""}
+                    </p>
+                    <strong>{currency(itemPrice)}</strong>
                   </div>
 
                   <div className="quantity-control">
                     <button
                       type="button"
-                      onClick={() => handleQuantity(productId, item.quantity - 1)}
+                      disabled={item.quantity <= 1}
+                      onClick={() =>
+                        handleQuantity(
+                          productId,
+                          item.variantId || null,
+                          item.quantity - 1
+                        )
+                      }
                     >
                       <FaMinus />
                     </button>
                     <span>{item.quantity}</span>
                     <button
                       type="button"
-                      onClick={() => handleQuantity(productId, item.quantity + 1)}
+                      disabled={item.quantity >= maxStock}
+                      onClick={() =>
+                        handleQuantity(
+                          productId,
+                          item.variantId || null,
+                          item.quantity + 1
+                        )
+                      }
                     >
                       <FaPlus />
                     </button>
@@ -192,7 +208,9 @@ const Cart = () => {
                   <button
                     className="icon-danger"
                     type="button"
-                    onClick={() => handleRemove(productId)}
+                    onClick={() =>
+                      handleRemove(productId, item.variantId || null)
+                    }
                     aria-label="Remove item"
                   >
                     <FaTrash />
@@ -216,7 +234,11 @@ const Cart = () => {
             </form>
 
             {cart?.coupon && (
-              <button className="text-button" type="button" onClick={handleRemoveCoupon}>
+              <button
+                className="text-button"
+                type="button"
+                onClick={handleRemoveCoupon}
+              >
                 Remove applied coupon
               </button>
             )}
@@ -238,14 +260,11 @@ const Cart = () => {
               <strong>{currency(cart?.finalAmount)}</strong>
             </div>
 
-    <Link to="/checkout">
-  <button
-    className="checkout-button"
-    type="button"
-  >
-    Proceed to Checkout
-  </button>
-</Link>
+            <Link to="/checkout">
+              <button className="checkout-button" type="button">
+                Proceed to Checkout
+              </button>
+            </Link>
           </aside>
         </div>
       )}

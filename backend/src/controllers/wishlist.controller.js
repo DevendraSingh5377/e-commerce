@@ -1,5 +1,8 @@
 const Wishlist = require("../models/Wishlist");
 const Cart = require("../models/Cart");
+const Product = require("../models/Product");
+const calculateCart = require("../utils/calculateCart");
+
 // ==========================
 // Add Product to Wishlist
 // ==========================
@@ -18,23 +21,19 @@ const addToWishlist = async (req, res) => {
       });
     }
 
-    const alreadyExists =
-      wishlist.products.some(
-        (id) => id.toString() === productId
-      );
+    const alreadyExists = wishlist.products.some(
+      (id) => id.toString() === productId
+    );
 
     if (alreadyExists) {
       return res.status(400).json({
         success: false,
-        message:
-          "Product already exists in wishlist",
+        message: "Product already exists in wishlist",
       });
     }
 
     wishlist.products.push(productId);
-
     await wishlist.save();
-
     await wishlist.populate("products");
 
     res.status(200).json({
@@ -55,10 +54,9 @@ const addToWishlist = async (req, res) => {
 // ==========================
 const getWishlist = async (req, res) => {
   try {
-    const wishlist =
-      await Wishlist.findOne({
-        user: req.user._id,
-      }).populate("products");
+    const wishlist = await Wishlist.findOne({
+      user: req.user._id,
+    }).populate("products");
 
     if (!wishlist) {
       return res.status(200).json({
@@ -68,10 +66,13 @@ const getWishlist = async (req, res) => {
       });
     }
 
+    // Filter out deleted products cleanly
+    const activeProducts = wishlist.products.filter(Boolean);
+
     res.status(200).json({
       success: true,
-      count: wishlist.products.length,
-      products: wishlist.products,
+      count: activeProducts.length,
+      products: activeProducts,
     });
   } catch (error) {
     res.status(500).json({
@@ -84,17 +85,13 @@ const getWishlist = async (req, res) => {
 // ==========================
 // Remove Product
 // ==========================
-const removeFromWishlist = async (
-  req,
-  res
-) => {
+const removeFromWishlist = async (req, res) => {
   try {
     const { productId } = req.params;
 
-    const wishlist =
-      await Wishlist.findOne({
-        user: req.user._id,
-      });
+    const wishlist = await Wishlist.findOne({
+      user: req.user._id,
+    });
 
     if (!wishlist) {
       return res.status(404).json({
@@ -103,20 +100,16 @@ const removeFromWishlist = async (
       });
     }
 
-    wishlist.products =
-      wishlist.products.filter(
-        (id) =>
-          id.toString() !== productId
-      );
+    wishlist.products = wishlist.products.filter(
+      (id) => id.toString() !== productId
+    );
 
     await wishlist.save();
-
     await wishlist.populate("products");
 
     res.status(200).json({
       success: true,
-      message:
-        "Product removed from wishlist",
+      message: "Product removed from wishlist",
       wishlist,
     });
   } catch (error) {
@@ -133,11 +126,12 @@ const removeFromWishlist = async (
 const moveToCart = async (req, res) => {
   try {
     const { productId } = req.params;
+    const { variantId = null } = req.body || {};
 
-    // Find wishlist
-    const wishlist = await Wishlist.findOne({
-      user: req.user._id,
-    });
+    const [wishlist, product] = await Promise.all([
+      Wishlist.findOne({ user: req.user._id }),
+      Product.findById(productId),
+    ]);
 
     if (!wishlist) {
       return res.status(404).json({
@@ -146,25 +140,40 @@ const moveToCart = async (req, res) => {
       });
     }
 
-    // Check if product exists in wishlist
-    const existsInWishlist =
-      wishlist.products.some(
-        (id) => id.toString() === productId
-      );
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
+    const existsInWishlist = wishlist.products.some(
+      (id) => id.toString() === productId
+    );
 
     if (!existsInWishlist) {
       return res.status(404).json({
         success: false,
-        message:
-          "Product not found in wishlist",
+        message: "Product not found in wishlist",
       });
     }
 
-    // Find or create cart
-    let cart = await Cart.findOne({
-      user: req.user._id,
-    });
+    let selectedVariant = null;
+    if (Array.isArray(product.variants) && product.variants.length > 0) {
+      selectedVariant = variantId
+        ? product.variants.find((v) => v._id.toString() === variantId.toString())
+        : product.variants.find((v) => v.stock > 0) || product.variants[0];
+    }
 
+    const availableStock = selectedVariant ? selectedVariant.stock : product.stock;
+    if (availableStock <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Product is currently out of stock",
+      });
+    }
+
+    let cart = await Cart.findOne({ user: req.user._id });
     if (!cart) {
       cart = await Cart.create({
         user: req.user._id,
@@ -172,40 +181,44 @@ const moveToCart = async (req, res) => {
       });
     }
 
-    // Check if product already exists in cart
-    const existingItem = cart.items.find(
-      (item) =>
-        item.product.toString() === productId
-    );
+    const resolvedVariantId = selectedVariant ? selectedVariant._id : null;
+    const existingItem = cart.items.find((item) => {
+      const itemVar = item.variantId ? item.variantId.toString() : null;
+      const targetVar = resolvedVariantId ? resolvedVariantId.toString() : null;
+      return item.product.toString() === productId && itemVar === targetVar;
+    });
+
+    const nextQty = existingItem ? existingItem.quantity + 1 : 1;
+    if (nextQty > availableStock) {
+      return res.status(400).json({
+        success: false,
+        message: `Only ${availableStock} unit(s) available in stock`,
+      });
+    }
 
     if (existingItem) {
-      existingItem.quantity += 1;
+      existingItem.quantity = nextQty;
     } else {
       cart.items.push({
         product: productId,
+        variantId: resolvedVariantId,
+        variantLabel: selectedVariant ? selectedVariant.label : "",
         quantity: 1,
       });
     }
 
+    await cart.populate("items.product");
+    await calculateCart(cart);
     await cart.save();
 
-    // Remove from wishlist
-    wishlist.products =
-      wishlist.products.filter(
-        (id) =>
-          id.toString() !== productId
-      );
-
-    await wishlist.save();
-
-    await cart.populate(
-      "items.product"
+    wishlist.products = wishlist.products.filter(
+      (id) => id.toString() !== productId
     );
+    await wishlist.save();
 
     res.status(200).json({
       success: true,
-      message:
-        "Product moved from wishlist to cart",
+      message: "Product moved from wishlist to cart",
       cart,
     });
   } catch (error) {

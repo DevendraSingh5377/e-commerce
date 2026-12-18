@@ -1,31 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyOrders } from "../../services/orderService";
-
-const currency = (value = 0) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
+import Pagination from "../../components/common/Pagination";
+import { currency } from "../../utils/formatCurrency";
 
 const getStatusColor = (status) => {
   switch (status) {
     case "Pending":
       return "#f59e0b";
-
     case "Packed":
       return "#3b82f6";
-
     case "Shipped":
       return "#8b5cf6";
-
     case "Delivered":
       return "#10b981";
-
     case "Cancelled":
       return "#ef4444";
-
     default:
       return "#6b7280";
   }
@@ -34,12 +24,18 @@ const getStatusColor = (status) => {
 const MyOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalOrders, setTotalOrders] = useState(0);
 
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const data = await getMyOrders();
+        setLoading(true);
+        const data = await getMyOrders({ page, limit: 8 });
         setOrders(data.orders || []);
+        setTotalPages(data.totalPages || 1);
+        setTotalOrders(data.totalOrders || 0);
       } catch (error) {
         console.log(error);
       } finally {
@@ -48,36 +44,19 @@ const MyOrders = () => {
     };
 
     fetchOrders();
-  }, []);
+  }, [page]);
 
   if (loading) {
     return (
-      <div
-        style={{
-          textAlign: "center",
-          padding: "50px",
-        }}
-      >
+      <div style={{ textAlign: "center", padding: "50px" }}>
         Loading orders...
       </div>
     );
   }
 
   return (
-    <div
-      style={{
-        maxWidth: "1100px",
-        margin: "40px auto",
-        padding: "20px",
-      }}
-    >
-      <h1
-        style={{
-          marginBottom: "25px",
-        }}
-      >
-        My Orders
-      </h1>
+    <div style={{ maxWidth: "1100px", margin: "40px auto", padding: "20px" }}>
+      <h1 style={{ marginBottom: "25px" }}>My Orders</h1>
 
       {orders.length === 0 ? (
         <div
@@ -113,27 +92,18 @@ const MyOrders = () => {
               }}
             >
               <div>
-                <h3
-                  style={{
-                    marginBottom: "10px",
-                  }}
-                >
+                <h3 style={{ marginBottom: "10px" }}>
                   Order #{order._id.slice(-8)}
                 </h3>
 
                 <p>
-                  Amount:{" "}
-                  <strong>
-                    {currency(order.finalAmount)}
-                  </strong>
+                  Amount: <strong>{currency(order.finalAmount)}</strong>
                 </p>
               </div>
 
               <span
                 style={{
-                  background: getStatusColor(
-                    order.orderStatus
-                  ),
+                  background: getStatusColor(order.orderStatus),
                   color: "#fff",
                   padding: "8px 14px",
                   borderRadius: "999px",
@@ -145,11 +115,7 @@ const MyOrders = () => {
               </span>
             </div>
 
-            <div
-              style={{
-                marginTop: "18px",
-              }}
-            >
+            <div style={{ marginTop: "18px" }}>
               <Link
                 to={`/orders/${order._id}`}
                 style={{
@@ -167,6 +133,14 @@ const MyOrders = () => {
           </div>
         ))
       )}
+
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        totalItems={totalOrders}
+        pageSize={8}
+        onPageChange={(next) => setPage(next)}
+      />
     </div>
   );
 };

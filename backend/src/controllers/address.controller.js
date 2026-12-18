@@ -77,7 +77,7 @@ const updateAddress = async (req, res) => {
       },
       req.body,
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -162,7 +162,7 @@ const setDefaultAddress = async (req, res) => {
         isDefault: true,
       },
       {
-        new: true,
+        returnDocument: "after",
       }
     );
 

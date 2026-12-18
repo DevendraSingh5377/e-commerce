@@ -17,7 +17,9 @@ export const removeFromWishlist = async (productId) => {
   return response.data;
 };
 
-export const moveWishlistItemToCart = async (productId) => {
-  const response = await API.post(`/wishlist/move-to-cart/${productId}`);
+export const moveWishlistItemToCart = async (productId, variantId = null) => {
+  const response = await API.post(`/wishlist/move-to-cart/${productId}`, {
+    ...(variantId ? { variantId } : {}),
+  });
   return response.data;
 };

@@ -1,15 +1,27 @@
 import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
+  FaBalanceScale,
   FaHeart,
+  FaRegHeart,
   FaSearch,
   FaShoppingCart,
   FaStar,
 } from "react-icons/fa";
 import { getAllProducts } from "../../services/productService";
 import { addToCart } from "../../services/cartService";
-import { addToWishlist } from "../../services/wishlistService";
 import { useAuth } from "../../context/AuthContext";
+import { useWishlist } from "../../context/WishlistContext";
+import { useCompare } from "../../context/CompareContext";
+import Pagination from "../../components/common/Pagination";
+import { queryKeys } from "../../lib/queryKeys";
+import {
+  currency,
+  getDiscountPercent,
+  getEffectivePrice,
+} from "../../utils/formatCurrency";
 import "./Products.css";
 
 const brands = ["Yonex", "Li-Ning", "Victor", "Apacs", "Carlton", "Hundred"];
@@ -23,107 +35,129 @@ const categories = [
   "Accessory",
 ];
 
-const currency = (value = 0) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
-
 const Products = () => {
   const { isLoggedIn } = useAuth();
-  const [products, setProducts] = useState([]);
-  const [search, setSearch] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [brand, setBrand] = useState("");
-  const [category, setCategory] = useState("");
-  const [sort, setSort] = useState("latest");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [hasPrevPage, setHasPrevPage] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const { isWishlisted, toggleWishlist } = useWishlist();
+  const { isInCompare, toggleCompare } = useCompare();
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [searchInput, setSearchInput] = useState(
+    searchParams.get("search") || ""
+  );
+  const [searchQuery, setSearchQuery] = useState(
+    searchParams.get("search") || ""
+  );
+  const [brand, setBrand] = useState(searchParams.get("brand") || "");
+  const [category, setCategory] = useState(searchParams.get("category") || "");
+  const [sort, setSort] = useState(searchParams.get("sort") || "latest");
+  const [inStockOnly, setInStockOnly] = useState(
+    searchParams.get("inStock") === "true"
+  );
+  const [currentPage, setCurrentPage] = useState(
+    Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1)
+  );
+
   const [addedProductId, setAddedProductId] = useState(null);
-const [wishlistedProductId, setWishlistedProductId] = useState(null);
 
+  const pageSize = 12;
+  const listParams = {
+    search: searchQuery,
+    brand,
+    category,
+    sort,
+    inStock: inStockOnly ? "true" : undefined,
+    page: currentPage,
+    limit: pageSize,
+  };
+  const productsQuery = useQuery({
+    queryKey: queryKeys.products.list(listParams),
+    queryFn: () => getAllProducts(listParams),
+    placeholderData: keepPreviousData,
+  });
+  const products = productsQuery.data?.products || [];
+  const totalPages = productsQuery.data?.totalPages || 1;
+  const totalProducts = productsQuery.data?.totalProducts || 0;
+  const hasNextPage = Boolean(productsQuery.data?.hasNextPage);
+  const hasPrevPage = Boolean(productsQuery.data?.hasPrevPage);
+  const loading = productsQuery.isPending;
+  const fetching = productsQuery.isFetching && !productsQuery.isPending;
+  const error = productsQuery.error
+    ? productsQuery.error?.response?.data?.message || "Failed to load products."
+    : "";
+
+  // Debounce search input so typing doesn't hammer API on every keystroke
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const data = await getAllProducts({
-          search: searchQuery,
-          brand,
-          category,
-          sort,
-          page: currentPage,
-          limit: 12,
-        });
-
-        setProducts(data.products || []);
-        setTotalPages(data.totalPages || 1);
-        setHasNextPage(Boolean(data.hasNextPage));
-        setHasPrevPage(Boolean(data.hasPrevPage));
-      } catch (err) {
-        setError(err?.response?.data?.message || "Failed to load products.");
-      } finally {
-        setLoading(false);
+    const timer = setTimeout(() => {
+      if (searchInput !== searchQuery) {
+        setCurrentPage(1);
+        setSearchQuery(searchInput);
       }
-    };
+    }, 350);
 
-    fetchProducts();
-  }, [searchQuery, brand, category, sort, currentPage]);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery]);
+
+  // Keep URL query params in sync
+  useEffect(() => {
+    const next = {};
+    if (searchQuery) next.search = searchQuery;
+    if (brand) next.brand = brand;
+    if (category) next.category = category;
+    if (sort && sort !== "latest") next.sort = sort;
+    if (inStockOnly) next.inStock = "true";
+    if (currentPage > 1) next.page = String(currentPage);
+    setSearchParams(next, { replace: true });
+  }, [searchQuery, brand, category, sort, inStockOnly, currentPage, setSearchParams]);
 
   const handleSearch = (event) => {
     event.preventDefault();
     setCurrentPage(1);
-    setSearchQuery(search);
+    setSearchQuery(searchInput);
   };
 
-const guardedAction = async (
-  action,
-  type,
-  productId
-) => {
-  if (!isLoggedIn) {
-   toast.error("Please login to use cart and wishlist.");
-return;
-  }
+  const handleClearFilters = () => {
+    setSearchInput("");
+    setSearchQuery("");
+    setBrand("");
+    setCategory("");
+    setSort("latest");
+    setInStockOnly(false);
+    setCurrentPage(1);
+  };
 
-  try {
-    const data = await action();
-
-  toast.success(data.message || "Done");
-
-    if (type === "cart") {
-      setAddedProductId(productId);
-
-      setTimeout(() => {
-        setAddedProductId(null);
-      }, 2000);
+  const handleAddToCart = async (product) => {
+    if (!isLoggedIn) {
+      toast.error("Please login to add products to your cart.");
+      return;
     }
 
-    if (type === "wishlist") {
-      setWishlistedProductId(productId);
+    const firstAvailableVariant = Array.isArray(product.variants) && product.variants.length > 0
+      ? product.variants.find((v) => v.stock > 0) || product.variants[0]
+      : null;
 
-      setTimeout(() => {
-        setWishlistedProductId(null);
-      }, 2000);
+    try {
+      const data = await addToCart(
+        product._id,
+        1,
+        firstAvailableVariant?._id || null
+      );
+      toast.success(data.message || "Added to cart");
+      setAddedProductId(product._id);
+      setTimeout(() => setAddedProductId(null), 1800);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not add to cart.");
     }
+  };
 
-    setTimeout(() => {
-      setNotice("");
-    }, 2500);
-  } catch (err) {
-   toast.error(
-  err?.response?.data?.message ||
-  "Something went wrong."
-);
-  }
-};
+  const handlePageChange = (page) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const hasActiveFilters =
+    Boolean(searchQuery || brand || category || inStockOnly) ||
+    sort !== "latest";
 
   return (
     <section className="products-page">
@@ -142,8 +176,8 @@ return;
           <input
             type="text"
             placeholder="Search badminton products..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
           />
         </div>
 
@@ -187,112 +221,194 @@ return;
           }}
         >
           <option value="latest">Latest</option>
+          <option value="rating">Top Rated</option>
           <option value="priceAsc">Price: Low to High</option>
           <option value="priceDesc">Price: High to Low</option>
         </select>
       </form>
 
-  
+      <div className="products-subbar">
+        <label className="stock-filter-toggle">
+          <input
+            type="checkbox"
+            checked={inStockOnly}
+            onChange={(e) => {
+              setCurrentPage(1);
+              setInStockOnly(e.target.checked);
+            }}
+          />
+          In-stock only
+        </label>
+
+        <div className="products-subbar-right">
+          {totalProducts > 0 && (
+            <span className="results-badge">
+              {totalProducts} product{totalProducts === 1 ? "" : "s"} found
+            </span>
+          )}
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="clear-filters-btn"
+              onClick={handleClearFilters}
+            >
+              Reset Filters
+            </button>
+          )}
+        </div>
+      </div>
 
       {loading && <div className="products-status">Loading products...</div>}
       {error && <div className="products-error">{error}</div>}
 
       {!loading && !error && products.length === 0 && (
-        <div className="products-status">No products found.</div>
-      )}
-
-      {!loading && !error && products.length > 0 && (
-        <div className="products-grid">
-          {products.map((product) => (
-            <article className="product-card" key={product._id}>
-              <div className="product-image">
-                <img
-                  src={
-                    product.image?.url ||
-                    "https://via.placeholder.com/300x240?text=No+Image"
-                  }
-                  alt={product.name}
-                />
-                <button
-                  type="button"
-                  aria-label="Add to wishlist"
-                onClick={() =>
-  guardedAction(
-    () => addToWishlist(product._id),
-    "wishlist",
-    product._id
-  )
-}
-                >
-                  <FaHeart />
-                </button>
-              </div>
-
-              <div className="product-body">
-                <div className="product-meta">
-                  <span>{product.brand}</span>
-                  <span>
-                    <FaStar />
-                    {Number(product.averageRating || 0).toFixed(1)}
-                  </span>
-                </div>
-
-                <h2>{product.name}</h2>
-                <p>{product.category}</p>
-
-                <div className="price-row">
-                  <strong>{currency(product.discountPrice || product.price)}</strong>
-                  {product.discountPrice > 0 && (
-                    <span>{currency(product.price)}</span>
-                  )}
-                </div>
-
-                <div className="stock-row">
-                  {product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}
-                </div>
-
-                <button
-                  type="button"
-                  className="add-cart"
-                  disabled={product.stock <= 0}
-                 onClick={() =>
-  guardedAction(
-    () => addToCart(product._id, 1),
-    "cart",
-    product._id
-  )
-}
-                >
-                  <FaShoppingCart />
-  {addedProductId === product._id
-    ? " Added +1"
-    : " Add to Cart"}
-</button>
-              </div>
-            </article>
-          ))}
+        <div className="products-status">
+          No products found matching your filters.
         </div>
       )}
 
-      <div className="pagination">
-        <button
-          disabled={!hasPrevPage}
-          type="button"
-          onClick={() => setCurrentPage((prev) => prev - 1)}
-        >
-          Previous
-        </button>
-        <span>
-          Page {currentPage} of {totalPages}
-        </span>
-        <button
-          disabled={!hasNextPage}
-          type="button"
-          onClick={() => setCurrentPage((prev) => prev + 1)}
-        >
-          Next
-        </button>
-      </div>
+      {!loading && !error && products.length > 0 && (
+        <div className={`products-grid ${fetching ? "is-fetching" : ""}`}>
+          {products.map((product) => {
+            const effectivePrice = getEffectivePrice(
+              product.price,
+              product.discountPrice
+            );
+            const discountPct = getDiscountPercent(
+              product.price,
+              product.discountPrice
+            );
+            const wishlisted = isWishlisted(product._id);
+            const compared = isInCompare(product._id);
+            const lowStockThreshold = product.lowStockThreshold ?? 5;
+            const isLowStock =
+              product.stock > 0 && product.stock <= lowStockThreshold;
+            const variantCount = Array.isArray(product.variants)
+              ? product.variants.length
+              : 0;
+
+            return (
+              <article className="product-card" key={product._id}>
+                <div className="product-image">
+                  <Link to={`/products/${product._id}`} className="product-img-link">
+                    <img
+                      loading="lazy"
+                      src={product.image?.url || "/images/nopro.png"}
+                      alt={product.name}
+                    />
+                  </Link>
+
+                  {discountPct > 0 && (
+                    <span className="discount-badge">-{discountPct}%</span>
+                  )}
+
+                  <div className="card-floating-actions">
+                    <button
+                      type="button"
+                      className={wishlisted ? "wish-btn active" : "wish-btn"}
+                      aria-label={
+                        wishlisted ? "Remove from wishlist" : "Add to wishlist"
+                      }
+                      onClick={() => toggleWishlist(product._id)}
+                    >
+                      {wishlisted ? <FaHeart /> : <FaRegHeart />}
+                    </button>
+
+                    <button
+                      type="button"
+                      className={compared ? "compare-btn active" : "compare-btn"}
+                      aria-label={
+                        compared ? "Remove from compare" : "Add to compare"
+                      }
+                      title={compared ? "Remove from compare" : "Compare product"}
+                      onClick={() => toggleCompare(product)}
+                    >
+                      <FaBalanceScale />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="product-body">
+                  <div className="product-meta">
+                    <span>{product.brand}</span>
+                    <span>
+                      <FaStar />
+                      {Number(product.averageRating || 0).toFixed(1)}
+                      {product.numReviews > 0 ? ` (${product.numReviews})` : ""}
+                    </span>
+                  </div>
+
+                  <Link to={`/products/${product._id}`} className="product-title-link">
+                    <h2>{product.name}</h2>
+                  </Link>
+
+                  <p className="product-cat-line">
+                    {product.category}
+                    {variantCount > 0 && (
+                      <span className="variant-pill">
+                        {variantCount} variant{variantCount > 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </p>
+
+                  <div className="price-row">
+                    <strong>{currency(effectivePrice)}</strong>
+                    {effectivePrice < product.price && (
+                      <span>{currency(product.price)}</span>
+                    )}
+                  </div>
+
+                  <div
+                    className={`stock-row ${
+                      product.stock <= 0
+                        ? "out"
+                        : isLowStock
+                        ? "low"
+                        : "in"
+                    }`}
+                  >
+                    {product.stock <= 0
+                      ? "Out of stock"
+                      : isLowStock
+                      ? `Low stock: only ${product.stock} left`
+                      : `${product.stock} in stock`}
+                  </div>
+
+                  <div className="card-cta-row">
+                    <button
+                      type="button"
+                      className="add-cart"
+                      disabled={product.stock <= 0}
+                      onClick={() => handleAddToCart(product)}
+                    >
+                      <FaShoppingCart />
+                      {addedProductId === product._id
+                        ? " Added +1"
+                        : variantCount > 0
+                        ? " Quick Add"
+                        : " Add to Cart"}
+                    </button>
+
+                    <Link to={`/products/${product._id}`} className="view-details-btn">
+                      Details
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={totalProducts}
+        pageSize={pageSize}
+        hasPrevPage={hasPrevPage}
+        hasNextPage={hasNextPage}
+        onPageChange={handlePageChange}
+      />
     </section>
   );
 };

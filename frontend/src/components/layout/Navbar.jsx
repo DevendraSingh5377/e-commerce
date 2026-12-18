@@ -5,52 +5,51 @@ import {
   FaBox,
   FaBars,
   FaTimes,
+  FaBalanceScale,
 } from "react-icons/fa";
 import { useState } from "react";
 
 import { useAuth } from "../../context/AuthContext";
+import { useWishlist } from "../../context/WishlistContext";
+import { useCompare } from "../../context/CompareContext";
 import "./Navbar.css";
 import Swal from "sweetalert2";
 
 const Navbar = () => {
-  const {
-    isLoggedIn,
-    logout,
-    user,
-  } = useAuth();
+  const { isLoggedIn, logout, user } = useAuth();
+  const { wishlistCount } = useWishlist();
+  const { compareCount } = useCompare();
 
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const [menuOpen, setMenuOpen] =
-    useState(false);
-
- const handleLogout = async () => {
-  const result = await Swal.fire({
-    title: "Logout?",
-    text: "Are you sure you want to logout?",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#dc2626",
-    cancelButtonColor: "#64748b",
-    confirmButtonText: "Logout",
-    cancelButtonText: "Cancel",
-    reverseButtons: true,
-  });
-
-  if (result.isConfirmed) {
-    logout();
-
-    Swal.fire({
-      title: "Logged Out",
-      text: "You have been logged out successfully.",
-      icon: "success",
-      timer: 1500,
-      showConfirmButton: false,
+  const handleLogout = async () => {
+    const result = await Swal.fire({
+      title: "Logout?",
+      text: "Are you sure you want to logout?",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+      confirmButtonText: "Logout",
+      cancelButtonText: "Cancel",
+      reverseButtons: true,
     });
 
-    navigate("/");
-  }
-};
+    if (result.isConfirmed) {
+      logout();
+
+      Swal.fire({
+        title: "Logged Out",
+        text: "You have been logged out successfully.",
+        icon: "success",
+        timer: 1500,
+        showConfirmButton: false,
+      });
+
+      navigate("/");
+    }
+  };
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -59,41 +58,36 @@ const Navbar = () => {
   return (
     <nav className="navbar">
       {/* Logo */}
-      <Link
-        to="/"
-        className="logo"
-        onClick={closeMenu}
-      >
+      <Link to="/" className="logo" onClick={closeMenu}>
         🏸 Badminton Store
       </Link>
 
       {/* Mobile Menu Button */}
-      <button
-        className="menu-btn"
-        onClick={() =>
-          setMenuOpen(!menuOpen)
-        }
-      >
-        {menuOpen ? (
-          <FaTimes />
-        ) : (
-          <FaBars />
-        )}
+      <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)}>
+        {menuOpen ? <FaTimes /> : <FaBars />}
       </button>
 
       {/* Navigation */}
-      <div
-        className={`nav-links ${
-          menuOpen ? "open" : ""
-        }`}
-      >
-        <Link
-          to="/products"
-          className="nav-link"
-          onClick={closeMenu}
-        >
+      <div className={`nav-links ${menuOpen ? "open" : ""}`}>
+        <Link to="/products" className="nav-link" onClick={closeMenu}>
           Products
         </Link>
+
+        <Link to="/compare" className="nav-link" onClick={closeMenu}>
+          <FaBalanceScale size={15} style={{ marginRight: "6px" }} />
+          Compare{compareCount > 0 ? ` (${compareCount})` : ""}
+        </Link>
+
+        {!isLoggedIn && (
+          <>
+            <Link to="/login" className="nav-link" onClick={closeMenu}>
+              Login
+            </Link>
+            <Link to="/register" className="nav-link" onClick={closeMenu}>
+              Register
+            </Link>
+          </>
+        )}
 
         {isLoggedIn && (
           <>
@@ -104,6 +98,7 @@ const Navbar = () => {
               onClick={closeMenu}
             >
               <FaHeart size={18} />
+              {wishlistCount > 0 ? ` (${wishlistCount})` : ""}
             </Link>
 
             <Link
@@ -112,45 +107,24 @@ const Navbar = () => {
               title="Cart"
               onClick={closeMenu}
             >
-              <FaShoppingCart
-                size={18}
-              />
+              <FaShoppingCart size={18} />
             </Link>
 
-            <Link
-              to="/my-orders"
-              className="nav-link"
-              onClick={closeMenu}
-            >
-              <FaBox
-                size={16}
-                style={{
-                  marginRight:
-                    "6px",
-                }}
-              />
+            <Link to="/my-orders" className="nav-link" onClick={closeMenu}>
+              <FaBox size={16} style={{ marginRight: "6px" }} />
               My Orders
             </Link>
 
-            {user?.role ===
-              "admin" && (
+            {user?.role === "admin" && (
               <>
-                <Link
-                  to="/admin"
-                  className="admin-link"
-                  onClick={
-                    closeMenu
-                  }
-                >
+                <Link to="/admin" className="admin-link" onClick={closeMenu}>
                   Dashboard
                 </Link>
 
                 <Link
                   to="/admin/products"
                   className="admin-link"
-                  onClick={
-                    closeMenu
-                  }
+                  onClick={closeMenu}
                 >
                   Manage Products
                 </Link>
@@ -158,9 +132,7 @@ const Navbar = () => {
                 <Link
                   to="/admin/orders"
                   className="admin-link"
-                  onClick={
-                    closeMenu
-                  }
+                  onClick={closeMenu}
                 >
                   Manage Orders
                 </Link>
@@ -168,9 +140,7 @@ const Navbar = () => {
                 <Link
                   to="/admin/coupons"
                   className="admin-link"
-                  onClick={
-                    closeMenu
-                  }
+                  onClick={closeMenu}
                 >
                   Coupons
                 </Link>
@@ -178,29 +148,18 @@ const Navbar = () => {
                 <Link
                   to="/admin/users"
                   className="admin-link"
-                  onClick={
-                    closeMenu
-                  }
+                  onClick={closeMenu}
                 >
                   Manage Users
                 </Link>
               </>
             )}
 
-            <Link
-              to="/profile"
-              className="nav-link"
-              onClick={closeMenu}
-            >
+            <Link to="/profile" className="nav-link" onClick={closeMenu}>
               Profile
             </Link>
 
-            <button
-              onClick={
-                handleLogout
-              }
-              className="logout-btn"
-            >
+            <button onClick={handleLogout} className="logout-btn">
               Logout
             </button>
           </>
